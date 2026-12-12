@@ -1,8 +1,11 @@
 from __future__ import annotations
+
 import logging
+
 import torch
-from torch import nn
 import torchvision.models as tv_models
+from torch import nn
+
 from src.cross_attention import CrossAttentionFeatureSelectionModule
 
 try:
