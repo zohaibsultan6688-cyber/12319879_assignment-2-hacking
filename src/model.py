@@ -1,11 +1,8 @@
 from __future__ import annotations
-
 import logging
-
 import torch
-import torchvision.models as tv_models
 from torch import nn
-
+import torchvision.models as tv_models
 from src.cross_attention import CrossAttentionFeatureSelectionModule
 
 try:
@@ -26,8 +23,8 @@ class LightweightSpatialBackbone(nn.Module):
             nn.Conv2d(64, 256, 3, stride=4, padding=1),
             nn.BatchNorm2d(256),
             nn.GELU(),
-            nn.Conv2d(256, out_channels, 2, stride=2),
             nn.AdaptiveAvgPool2d((7, 7)),
+            nn.Conv2d(256, out_channels, 1),
         )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
