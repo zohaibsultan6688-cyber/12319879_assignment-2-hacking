@@ -1,12 +1,22 @@
 # Applied Deep Learning - Assignment 2: Hacking (CUB-200-2011 + Swin Cross-Attention)
 
-## 1. Project Overview & Theory
-Implements Assignment 2 aligned with Assignment 1: fine-grained bird species classification on CUB-200-2011 (200 classes, 11,788 images) using spatial features, a learnable Cross-Attention Feature Selection Module, and global-local feature fusion.
+## 1. Project Overview & Architectural Summary
+This repository implements Assignment 2 aligned with Assignment 1 for fine-grained bird species classification on **CUB-200-2011** (200 classes, 11,788 images) using a **Swin Transformer-Tiny** spatial backbone, a learnable **Cross-Attention Feature Selection Module**, and global-local feature fusion.
+
+- **Data Pipeline & Leakage Prevention:** Uses the official CUB-200-2011 train/test split with a deterministic 90/10 stratified train/validation split (`seed=42`), ImageNet mean/std normalization, and training-only augmentations (such as random resized cropping, horizontal flip, color jitter, and random erasing) so evaluation splits stay free of augmentation leakage.
+- **Architecture & Cross-Attention Design:** Spatial feature representations are projected to a 512-dimensional embedding space (`embed_dim=512`), where 4 learnable query tokens attend to spatial regions via multi-head cross-attention (`num_heads=8`) to highlight fine-grained local cues. Global pooled features (`512`) and flattened cross-attended local features (`4 x 512 = 2048`) are concatenated (`2560` dims) and passed through the classification head (`2560 -> 1024 -> 200`). When pretrained Swin weights or local CUB-200-2011 files are unavailable, safe fallback paths (`ResNet-50` / `LightweightSpatialBackbone` and fallback/smoke tensors) keep execution deterministic.
+- **Loss & Optimization:** Uses Cross-Entropy Loss with label smoothing (`0.1`) to reduce overconfidence on fine-grained classes, paired with `AdamW` optimization (`weight_decay=0.05`).
+- **Repository Structure:**
+  - `src/data_pipeline.py`: Dataset loading, split handling, transforms, and DataLoader creation.
+  - `src/cross_attention.py`: `CrossAttentionFeatureSelectionModule` implementation.
+  - `src/model.py`: Backbone construction, fallback spatial backbone, and `SwinCrossAttentionClassifier`.
+  - `src/train.py` & `src/evaluate.py`: Training loop and Top-1 Accuracy, Top-1 Error Rate, and Macro-F1 evaluation.
+  - `tests/test_pipeline.py` & `.github/workflows/ci.yml`: Unit/smoke tests and CI workflow.
 
 ## 2. Error Metric, Target & Achieved Value
-- **Primary Error Metric:** Top-1 Classification Error Rate (1 - Top-1 Accuracy), alongside Top-1 Accuracy and Macro-F1.
-- **Target Error Rate:** <= 0.25 on full CUB-200-2011 fine-tuning.
-- **Achieved Value:** Codebase, Cross-Attention module, ruff checks, and pytest smoke/fallback suite verified and passing; full CUB-200-2011 dataset training run not yet executed.
+- **Primary Error Metric:** Top-1 Classification Error Rate (`1 - Top-1 Accuracy`), tracked alongside Top-1 Accuracy and Macro-F1.
+- **Target Error Rate:** `<= 0.25` on full CUB-200-2011 fine-tuning.
+- **Achieved Value:** Pipeline modules, Cross-Attention block, `ruff` formatting/linting checks, `pytest` smoke/fallback suite, and smoke training runs are verified and passing; a full training/evaluation run on the complete CUB-200-2011 dataset has not yet been executed.
 
 ## 3. Work Breakdown Structure (WBS) & Time Spent
 | Task | Estimated Time | Actual Time Spent |
