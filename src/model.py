@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import logging
+
 import torch
 import torchvision.models as tv_models
 from torch import nn
@@ -10,6 +12,8 @@ try:
     import timm
 except ImportError:
     timm = None
+
+logger = logging.getLogger(__name__)
 
 
 class LightweightSpatialBackbone(nn.Module):
@@ -66,14 +70,16 @@ class SwinCrossAttentionClassifier(nn.Module):
                     "swin_tiny_patch4_window7_224", pretrained=True, num_classes=0
                 )
                 return m, getattr(m, "num_features", 768)
-            except Exception:
-                pass
+            except (OSError, RuntimeError, ValueError) as exc:
+                logger.warning("Falling back from Swin pretrained weights: %s", exc)
         if use_pretrained:
             try:
                 r = tv_models.resnet50(weights=tv_models.ResNet50_Weights.DEFAULT)
                 return nn.Sequential(*list(r.children())[:-2]), 2048
-            except Exception:
-                pass
+            except (OSError, RuntimeError, ValueError) as exc:
+                logger.warning(
+                    "Falling back from ResNet-50 pretrained weights: %s", exc
+                )
         return LightweightSpatialBackbone(768), 768
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
