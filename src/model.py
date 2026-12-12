@@ -1,40 +1,83 @@
+from __future__ import annotations
+
 import torch
+import torchvision.models as tv_models
 from torch import nn
 
+from src.cross_attention import CrossAttentionFeatureSelectionModule
 
-class BaselineFeedForwardNetwork(nn.Module):
-    def __init__(self, input_dimension: int, hidden_units: int = 32) -> None:
+try:
+    import timm
+except ImportError:
+    timm = None
+
+
+class LightweightSpatialBackbone(nn.Module):
+    def __init__(self, out_channels: int = 768) -> None:
         super().__init__()
-        self.network = nn.Sequential(
-            nn.Linear(input_dimension, hidden_units),
-            nn.ReLU(),
-            nn.Linear(hidden_units, 1),
+        self.net = nn.Sequential(
+            nn.Conv2d(3, 64, 7, stride=4, padding=3),
+            nn.BatchNorm2d(64),
+            nn.GELU(),
+            nn.Conv2d(64, 256, 3, stride=4, padding=1),
+            nn.BatchNorm2d(256),
+            nn.GELU(),
+            nn.Conv2d(256, out_channels, 2, stride=2),
+            nn.AdaptiveAvgPool2d((7, 7)),
         )
 
-    def forward(self, input_tensor: torch.Tensor) -> torch.Tensor:
-        return self.network(input_tensor).squeeze(-1)
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        return self.net(x)
 
 
-class OptimizedFeedForwardNetwork(nn.Module):
+class SwinCrossAttentionClassifier(nn.Module):
     def __init__(
         self,
-        input_dimension: int,
-        first_hidden_units: int = 128,
-        second_hidden_units: int = 64,
-        dropout_probability: float = 0.25,
+        num_classes: int = 200,
+        num_queries: int = 4,
+        embed_dim: int = 512,
+        num_heads: int = 8,
+        head_hidden_dim: int = 1024,
+        dropout: float = 0.3,
+        use_pretrained: bool = False,
     ) -> None:
         super().__init__()
-        self.network = nn.Sequential(
-            nn.Linear(input_dimension, first_hidden_units),
-            nn.BatchNorm1d(first_hidden_units),
-            nn.ReLU(),
-            nn.Dropout(p=dropout_probability),
-            nn.Linear(first_hidden_units, second_hidden_units),
-            nn.BatchNorm1d(second_hidden_units),
-            nn.ReLU(),
-            nn.Dropout(p=dropout_probability),
-            nn.Linear(second_hidden_units, 1),
+        self.backbone, feat_dim = self._build_backbone(use_pretrained)
+        self.cross_attention_module = CrossAttentionFeatureSelectionModule(
+            in_channels=feat_dim,
+            embed_dim=embed_dim,
+            num_queries=num_queries,
+            num_heads=num_heads,
+            dropout=min(dropout, 0.2),
+        )
+        fused_dim = embed_dim + (num_queries * embed_dim)
+        self.classifier_head = nn.Sequential(
+            nn.Linear(fused_dim, head_hidden_dim),
+            nn.GELU(),
+            nn.Dropout(dropout),
+            nn.Linear(head_hidden_dim, num_classes),
         )
 
-    def forward(self, input_tensor: torch.Tensor) -> torch.Tensor:
-        return self.network(input_tensor).squeeze(-1)
+    @staticmethod
+    def _build_backbone(use_pretrained: bool) -> tuple[nn.Module, int]:
+        if use_pretrained and timm is not None:
+            try:
+                m = timm.create_model(
+                    "swin_tiny_patch4_window7_224", pretrained=True, num_classes=0
+                )
+                return m, getattr(m, "num_features", 768)
+            except Exception:
+                pass
+        if use_pretrained:
+            try:
+                r = tv_models.resnet50(weights=tv_models.ResNet50_Weights.DEFAULT)
+                return nn.Sequential(*list(r.children())[:-2]), 2048
+            except Exception:
+                pass
+        return LightweightSpatialBackbone(768), 768
+
+    def forward(self, x: torch.Tensor) -> torch.Tensor:
+        feat = self.backbone(x)
+        if isinstance(feat, (tuple, list)):
+            feat = feat[-1]
+        return self.classifier_head(self.cross_attention_module(feat))
