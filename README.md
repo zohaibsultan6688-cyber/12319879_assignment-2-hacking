@@ -17,7 +17,7 @@ This repository implements Assignment 2 aligned with Assignment 1 for fine-grain
 ## 2. Error Metric, Target & Achieved Value
 - **Primary Error Metric:** Top-1 Classification Error Rate (`1 - Top-1 Accuracy`), tracked alongside Top-1 Accuracy and Macro-F1.
 - **Target Error Rate:** `<= 0.25` on full CUB-200-2011 fine-tuning.
-- **Achieved Value:** Pipeline modules, Cross-Attention block, `ruff` formatting/linting checks, `pytest` smoke/fallback suite, and smoke training runs are verified and passing; a full training/evaluation run on the complete CUB-200-2011 dataset has not yet been executed.
+- **Achieved Value:** Full 3-epoch CUB-200-2011 run (batch size 16, pretrained) completed with Train Loss `5.2167`, Validation Top-1 Accuracy `0.0150` (Error `0.9850`, Macro-F1 `0.0072`), and Test Top-1 Accuracy `0.0133` (Test Error Rate `0.9867`, Test Macro-F1 `0.0068`); target `<= 0.25` error rate was not reached within 3 epochs.
 
 ## 3. Work Breakdown Structure (WBS) & Time Spent
 | Task | Estimated Time | Actual Time Spent |
