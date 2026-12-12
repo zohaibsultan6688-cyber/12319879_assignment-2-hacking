@@ -86,4 +86,6 @@ class SwinCrossAttentionClassifier(nn.Module):
         feat = self.backbone(x)
         if isinstance(feat, (tuple, list)):
             feat = feat[-1]
+        if feat.ndim == 2:
+            feat = feat.unsqueeze(1)
         return self.classifier_head(self.cross_attention_module(feat))

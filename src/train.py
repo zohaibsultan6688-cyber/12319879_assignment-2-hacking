@@ -94,7 +94,9 @@ def main() -> None:
     p.add_argument("--max-batches", type=int, default=None)
     a = p.parse_args()
     tr_loss, va_m, te_m, real_cub = run_training_pipeline(
-        DataConfig(Path(a.data_root), a.batch_size, random_seed=a.seed),
+        DataConfig(
+            data_root=Path(a.data_root), batch_size=a.batch_size, random_seed=a.seed
+        ),
         TrainConfig(
             a.epochs,
             a.lr,
